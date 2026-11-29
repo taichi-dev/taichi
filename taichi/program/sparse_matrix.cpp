@@ -366,7 +366,7 @@ void build_ndarray_template(SparseMatrix &sm,
   using V = Eigen::Triplet<T>;
   std::vector<V> triplets;
   T *data = reinterpret_cast<T *>(data_ptr);
-  for (int i = 0; i < num_triplets; i++) {
+  for (size_t i = 0; i < num_triplets; i++) {
     triplets.push_back(
         V(data[i * 3], data[i * 3 + 1], taichi_union_cast<T>(data[i * 3 + 2])));
   }
@@ -378,7 +378,13 @@ void make_sparse_matrix_from_ndarray(Program *prog,
                                      const Ndarray &ndarray) {
   std::string sdtype = taichi::lang::data_type_name(sm.get_data_type());
   auto data_ptr = prog->get_ndarray_data_ptr_as_int(&ndarray);
-  auto num_triplets = ndarray.get_nelement() * ndarray.get_element_size() / 3;
+  const auto scalar_type = ndarray.get_element_data_type();
+  if (scalar_type != sm.get_data_type()) {
+    TI_ERROR("Sparse matrix and ndarray must have the same scalar dtype");
+  }
+  const auto scalars_per_element =
+      ndarray.get_element_size() / data_type_size(scalar_type);
+  const auto num_triplets = ndarray.get_nelement() * scalars_per_element / 3;
   if (sdtype == "f32") {
     build_ndarray_template<float32>(sm, data_ptr, num_triplets);
   } else if (sdtype == "f64") {

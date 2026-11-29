@@ -57,31 +57,33 @@ def test_sparse_matrix_builder(dtype, storage_format):
 
 
 @pytest.mark.parametrize(
-    "dtype, storage_format",
+    "element_type, shape, storage_format",
     [
-        (ti.f32, "col_major"),
-        (ti.f32, "row_major"),
-        (ti.f64, "col_major"),
-        (ti.f64, "row_major"),
+        (ti.f32, (2, 3), "row_major"),
+        (ti.types.vector(3, ti.f32), (2,), "col_major"),
+        (ti.types.vector(3, ti.f64), (2,), "row_major"),
+        (ti.types.matrix(2, 3, ti.f64), (1,), "col_major"),
     ],
 )
 @test_utils.test(arch=ti.cpu)
-def test_build_sparse_matrix_frome_ndarray(dtype, storage_format):
-    n = 8
-    triplets = ti.Vector.ndarray(n=3, dtype=ti.f32, shape=n)
-    A = ti.linalg.SparseMatrix(n=10, m=10, dtype=ti.f32, storage_format=storage_format)
+def test_build_sparse_matrix_from_ndarray(element_type, shape, storage_format):
+    import numpy as np
 
-    @ti.kernel
-    def fill(triplets: ti.types.ndarray()):
-        for i in range(n):
-            triplet = ti.Vector([i, i, i], dt=ti.f32)
-            triplets[i] = triplet
+    entries = np.array([[0, 1, 2.5], [1, 0, -3.5]])
+    triplets = ti.ndarray(element_type, shape=shape)
+    triplets.from_numpy(entries.reshape(triplets.shape + triplets.element_shape))
 
-    fill(triplets)
+    A = ti.linalg.SparseMatrix(n=2, m=2, dtype=triplets.dtype, storage_format=storage_format)
     A.build_from_ndarray(triplets)
+    assert A[0, 1] == 2.5
+    assert A[1, 0] == -3.5
 
-    for i in range(n):
-        assert A[i, i] == i
+
+@test_utils.test(arch=ti.cpu)
+def test_build_sparse_matrix_from_ndarray_dtype_mismatch():
+    A = ti.linalg.SparseMatrix(n=2, m=2, dtype=ti.f64)
+    with pytest.raises(RuntimeError, match="same scalar dtype"):
+        A.build_from_ndarray(ti.ndarray(ti.f32, shape=3))
 
 
 @pytest.mark.parametrize(

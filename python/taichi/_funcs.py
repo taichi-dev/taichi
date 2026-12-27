@@ -286,9 +286,7 @@ def _sym_eig2x2(A, dt):
 
 @func
 def dsytrd3(A, Q, dt):
-    Q[0, 0] = 1.0
-    Q[1, 1] = 1.0
-    Q[2, 2] = 1.0
+    Q = Matrix.identity(dt, 3)
     e = Vector([0.0, 0.0, 0.0], dt=dt)
     u = Vector([0.0, 0.0, 0.0], dt=dt)
     q = Vector([0.0, 0.0, 0.0], dt=dt)
@@ -347,11 +345,11 @@ def dsyevq3(A, Q, w, dt):
         while True:
             # Check for convergence and exit iteration loop if off-diagonal
             # element e(l) is zero
-            m = 0
+            m = 2
             for i in range(l, 2):
-                m = i
-                g = ops.abs(w[m]) + ops.abs(w[m + 1])
-                if ops.abs(e[m]) + g == g:
+                g = ops.abs(w[i]) + ops.abs(w[i + 1])
+                if ops.abs(e[i]) + g == g:
+                    m = i
                     break
             if m == l:
                 break

@@ -166,6 +166,44 @@ def _test_sym_eig3x3_identity(dt):
     _eigen_vector_equal(w_ti[:, idx_ti[2]], w_np[:, idx_np[2]], tol)
 
 
+def _test_sym_eig3x3_fallback(dt, matrix):
+    A = ti.Matrix.field(3, 3, dtype=dt, shape=())
+    v = ti.Vector.field(3, dtype=dt, shape=())
+    w = ti.Matrix.field(3, 3, dtype=dt, shape=())
+
+    A[None] = matrix
+
+    @ti.kernel
+    def eigen_solve():
+        v[None], w[None] = ti.sym_eig(A[None])
+
+    eigen_solve()
+    tol = 1e-5 if dt == ti.f32 else 1e-12
+    A_np, v_np, w_np = A.to_numpy(), v.to_numpy(), w.to_numpy()
+    np.testing.assert_allclose(np.sort(v_np), np.linalg.eigvalsh(A_np), atol=tol, rtol=tol)
+    np.testing.assert_allclose(A_np @ w_np, w_np * v_np, atol=10 * tol)
+    np.testing.assert_allclose(w_np.T @ w_np, np.eye(3), atol=10 * tol)
+
+
+_fallback_matrices = [
+    [[5.0, 0.0, 0.0], [0.0, 2.0, 1.0], [0.0, 1.0, 2.0]],
+    [[2.0, 1.0, 0.0], [1.0, 2.0, 0.0], [0.0, 0.0, 5.0]],
+    [[0.0, 0.0, 0.0], [0.0, 0.0, 0.0], [0.0, 0.0, 1.0]],
+]
+
+
+@pytest.mark.parametrize("matrix", _fallback_matrices)
+@test_utils.test(default_fp=ti.f32, fast_math=False)
+def test_sym_eig3x3_fallback_f32(matrix):
+    _test_sym_eig3x3_fallback(ti.f32, matrix)
+
+
+@pytest.mark.parametrize("matrix", _fallback_matrices)
+@test_utils.test(require=ti.extension.data64, default_fp=ti.f64, fast_math=False)
+def test_sym_eig3x3_fallback_f64(matrix):
+    _test_sym_eig3x3_fallback(ti.f64, matrix)
+
+
 @pytest.mark.parametrize("func", [_test_eig2x2_real, _test_eig2x2_complex])
 @test_utils.test(default_fp=ti.f32, fast_math=False)
 def test_eig2x2_f32(func):
